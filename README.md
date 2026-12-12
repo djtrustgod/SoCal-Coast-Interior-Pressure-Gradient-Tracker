@@ -71,7 +71,7 @@ npm run dev
 
 For one-click start/stop without a terminal, a small WinForms launcher lives under `tools/`:
 
-- **Launch directly**: double-click `tools/server-gui.bat` — opens a window with Start / Stop / Open-in-Browser buttons, Dev/Prod toggle, and a live log pane.
+- **Launch directly**: double-click `tools/server-gui.bat` — opens a window with Start / Stop / Open-in-Browser buttons, Dev/Prod toggle, and a live log pane. The title bar shows the app version (e.g. `SoCal Pressure Tracker v2.2.0-beta - Server Control`).
 - **Pin to taskbar**: run `powershell -ExecutionPolicy Bypass -File tools/create-shortcut.ps1` to create a Desktop shortcut, then right-click the shortcut → *Show more options* → *Pin to taskbar*. The shortcut uses the app's leaf icon.
 - **Regenerate the icon** (`public/favicon.ico`): `node tools/make-icon.js` — rasterizes `tools/icon-source.svg` (Twemoji 🍃, CC-BY 4.0) at 16/32/48/64/128/256 into a multi-size `.ico`.
 
