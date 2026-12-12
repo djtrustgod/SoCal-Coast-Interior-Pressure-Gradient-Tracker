@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0-beta] - 2026-12-12
+
+### Changed
+
+- **Faster page loads via a server-side NOAA cache.** Parsed METAR readings are now cached in memory for 2 minutes per station (`METAR_CACHE_TTL_MS` in `lib/api/metar.ts`). Concurrent requests for the same station share one NOAA call, failures are never cached, and callers get a deep clone so history enrichment can't corrupt the cached copy. In benchmarks, repeat dashboard loads dropped from ~3.3 s to ~15 ms. Only the first load after the cache expires waits on NOAA (~1–3 s).
+- **Background station seeding is throttled.** The fire-and-forget fetch of non-dashboard stations (about 21 NOAA requests, ~7 MB) used to run on every page load and refresh. It now runs at most once every 15 minutes and never overlaps a run already in progress (new `lib/data/background-seed.ts`).
+
+### Fixed
+
+- The dashboard's auto-refresh now uses the **API Refresh Interval** setting (`apiRefreshInterval`, clamped to 60–3600 s) instead of a hardcoded 5 minutes. Previously, changing the setting on the Locations page had no effect.
+
 ## [2.1.0] - 2026-04-25
 
 ### Added

@@ -1,6 +1,6 @@
 {
   "name": "socal-coast-interior-pressure-gradient-tracker",
-  "version": "2.1.0",
+  "version": "2.2.0-beta",
   "description": "",
   "main": "index.js",
   "scripts": {

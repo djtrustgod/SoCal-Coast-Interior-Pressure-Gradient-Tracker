@@ -14,6 +14,8 @@ interface DashboardContentProps {
   homePressure: PressureReading;
   gradients: PressureGradient[];
   failedStations?: string[];
+  /** Auto-refresh interval in seconds (from settings.apiRefreshInterval) */
+  refreshIntervalSeconds?: number;
 }
 
 export function DashboardContent({
@@ -21,19 +23,20 @@ export function DashboardContent({
   homePressure,
   gradients,
   failedStations,
+  refreshIntervalSeconds = 300,
 }: DashboardContentProps) {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const router = useRouter();
 
-  // Auto-refresh every 5 minutes
+  // Auto-refresh on the configured interval (default 5 minutes)
   useEffect(() => {
     const intervalId = setInterval(() => {
       router.refresh();
-    }, 5 * 60 * 1000); // 5 minutes in milliseconds
+    }, refreshIntervalSeconds * 1000);
 
     // Cleanup interval on component unmount
     return () => clearInterval(intervalId);
-  }, [router]);
+  }, [router, refreshIntervalSeconds]);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);

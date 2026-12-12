@@ -58,10 +58,61 @@ export interface FetchMSLPOptions {
   start?: string;
 }
 
+// ---------------------------------------------------------------------------
+// In-memory response cache
+// ---------------------------------------------------------------------------
+// NOAA responses take 1.5–3 s and ~330 KB per station, while stations only
+// report every 5–60 minutes. Caching parsed readings briefly makes repeat page
+// loads and refreshes near-instant. The cached value is the in-flight promise,
+// so concurrent requests for the same station share one NOAA call.
+
+/** How long a parsed NOAA reading is reused before re-fetching (ms). */
+export const METAR_CACHE_TTL_MS = 2 * 60 * 1000;
+
+interface CacheEntry {
+  expiresAt: number;
+  promise: Promise<PressureReading>;
+}
+
+const readingCache = new Map<string, CacheEntry>();
+
 /**
- * Fetch current METAR observation data for a single location from NOAA Weather API
+ * Fetch current METAR observation data for a single location, served from a
+ * short-lived in-memory cache when possible. Returns a deep clone so callers
+ * may mutate the reading (e.g. enrichReadingsWithHistory) without affecting
+ * the cached copy.
  */
 export async function fetchMSLPForLocation(
+  location: Location,
+  options?: FetchMSLPOptions
+): Promise<PressureReading> {
+  const key = `${location.id}|${location.icaoCode}|${options?.start ? "24h" : "latest"}`;
+  const now = Date.now();
+
+  // Evict expired entries so the map can't grow unbounded
+  for (const [k, entry] of readingCache) {
+    if (entry.expiresAt <= now) readingCache.delete(k);
+  }
+
+  let entry = readingCache.get(key);
+  if (!entry) {
+    const promise = fetchMSLPFromNOAA(location, options);
+    entry = { expiresAt: now + METAR_CACHE_TTL_MS, promise };
+    readingCache.set(key, entry);
+    // Never cache failures: drop the entry so the next call retries
+    promise.catch(() => {
+      if (readingCache.get(key)?.promise === promise) readingCache.delete(key);
+    });
+  }
+
+  return structuredClone(await entry.promise);
+}
+
+/**
+ * Fetch current METAR observation data for a single location from NOAA Weather API
+ * (uncached).
+ */
+async function fetchMSLPFromNOAA(
   location: Location,
   options?: FetchMSLPOptions
 ): Promise<PressureReading> {

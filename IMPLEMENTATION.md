@@ -13,7 +13,7 @@ All planned features have been successfully implemented and the application is r
 - ✅ **JSON-based storage** - Simple, persistent location configuration
 - ✅ **NOAA METAR API integration** - Real airport observation data with ICAO codes, pressure validation (950-1050 mb), true MSLP (seaLevelPressure) preferred over altimeter setting
 - ✅ **Configurable Data Refresh** - User-configurable API refresh interval (1-60 minutes)
-- ✅ **Auto-Refresh Dashboard** - Browser automatically refreshes every 5 minutes
+- ✅ **Auto-Refresh Dashboard** - Browser automatically refreshes on the configured `apiRefreshInterval` (default 5 minutes)
 
 ### Key Features Implemented
 
@@ -23,7 +23,7 @@ All planned features have been successfully implemented and the application is r
 - **24-Hour Pressure Trend Charts**: Interactive line graphs showing hourly pressure data for past 24 hours
 - **Dual-Line Charts**: Option to overlay home location pressure on comparison charts for visual gradient analysis
 - **Theme-Aware Charts**: Automatically adapts colors and styling to light/dark mode
-- **Auto-Refresh**: Dashboard automatically refreshes every 5 minutes using `setInterval` and `router.refresh()`
+- **Auto-Refresh**: Dashboard refreshes on the `apiRefreshInterval` setting (passed from `app/page.tsx` as `refreshIntervalSeconds`, clamped 60–3600 s) using `setInterval` and `router.refresh()`
 - **Manual Refresh Button**: On-demand data refresh with spinning animation
 - **Timezone-Aware Timestamps**: All dates/times automatically converted to user's local timezone
 - **24-Hour Time Series Data**: API returns full hourly array (24 data points) from Open-Meteo
@@ -85,13 +85,13 @@ All planned features have been successfully implemented and the application is r
 - **Home Location**: Santa Ana (SNA) - fully configurable via UI
 - **Dashboard Locations**: Santa Barbara, Santa Maria, Daggett (default) - fully configurable via UI (max 3)
 - **API Refresh Interval**: 300 seconds (5 minutes) - configurable from 60 to 3600 seconds
-- **Auto-Refresh**: Dashboard refreshes every 5 minutes (300000ms) automatically
+- **Auto-Refresh**: Dashboard refreshes every `apiRefreshInterval` seconds (default 300) automatically
 - **Timestamp Handling**: Fetches 24-hour time series data, extracts current/most recent hour for display, timezone-aware rendering
 - **Time Series Storage**: Each `PressureReading` includes optional `timeSeries` object with arrays of time/pressure/temperature data
 - **Gradient Time Series**: `PressureGradient` objects include optional `homeTimeSeries` and `compareTimeSeries` for chart rendering
 - **24-Hour Persistent History**: `data/pressure-history.json` accumulates hourly MSLP readings for all 25 stations. On each dashboard load, fresh NOAA data is merged in, entries > 24 hours are pruned, and the file is atomically written. Time series on each `PressureReading` is enriched with the full 24-hour store before chart rendering. A module-level mutex prevents concurrent write races.
 - **24-Hour API Window**: Every NOAA METAR fetch includes a `start` parameter set to 24 hours ago, with `limit=500` (API max). This guarantees full 24-hour history on first load, even for high-frequency reporters like KVGT (5-minute intervals). The merge logic de-duplicates by hour, so there is no penalty for overlapping data.
-- **Background Station Seeding**: After rendering the dashboard with home + compare locations, a fire-and-forget fetch retrieves data for all remaining stations and merges it into the history store, ensuring history is pre-built when users change dashboard selections.
+- **Background Station Seeding**: After rendering the dashboard with home + compare locations, `seedLocationsInBackground()` (`lib/data/background-seed.ts`) fires off a fetch for all remaining stations and merges the results into the history store, so history is already built when users change dashboard selections. It runs at most once per 15 minutes (`BACKGROUND_SEED_INTERVAL_MS`) and never overlaps a run in progress. Before this throttle, every page load triggered ~21 NOAA requests (~7 MB).
 - **Runtime Data Loading**: Locations read from file system at runtime using `fs.readFile()` instead of static imports, ensuring changes are immediately reflected without rebuild
 
 #### Calculations
@@ -140,7 +140,7 @@ All planned features have been successfully implemented and the application is r
 │   │   ├── input.tsx            # Input component
 │   │   ├── label.tsx            # Label component
 │   │   └── select.tsx           # Select component
-│   ├── dashboard-content.tsx    # Client component with auto-refresh (5 min interval)
+│   ├── dashboard-content.tsx    # Client component with auto-refresh (apiRefreshInterval)
 │   ├── gradient-card.tsx        # Pressure gradient with timestamps and trend chart
 │   ├── pressure-trend-chart.tsx # 24-hour pressure trend line chart with theme support
 │   ├── edit-location-dialog.tsx # Location edit modal
@@ -229,7 +229,7 @@ All planned features have been successfully implemented and the application is r
 5. **Per-series limited data warnings** — individual stations with fewer than 6 data points show a warning instead of a misleading sparse chart
 6. **Dual-line charts** showing both home and comparison location trends for visual gradient analysis
 5. **Theme-aware charts** automatically adapt to light/dark mode with appropriate colors
-6. **Auto-refresh dashboard every 5 minutes** using useEffect and setInterval
+6. **Auto-refresh dashboard on the configured `apiRefreshInterval`** using useEffect and setInterval
 7. **Manual refresh button with spinning animation**
 8. **Configurable API refresh interval** (1, 5, 10, 15, 30, 60 minutes) in Settings UI
 9. **Dynamic revalidation** based on user-configured apiRefreshInterval setting
@@ -277,8 +277,8 @@ All planned features have been successfully implemented and the application is r
 ## Performance Metrics
 
 - **Initial Load**: Fast (server-side rendering)
-- **Data Cache**: All API fetch calls use `cache: 'no-store'` (live weather data, always fresh). `predev` script clears any legacy `.next/dev/cache/fetch-cache` on startup
-- **Auto-Refresh**: Client-side refresh every 5 minutes (300000ms)
+- **Data Cache**: NOAA fetches use `cache: 'no-store'` (Next.js fetch cache bypassed); instead `lib/api/metar.ts` keeps a module-level in-memory cache of parsed readings, keyed by location + ICAO + window mode, with a 2-minute TTL (`METAR_CACHE_TTL_MS`). It stores the in-flight promise so concurrent callers share one NOAA request, drops rejected entries so failures are retried, evicts expired entries on each call, and returns `structuredClone`d readings because `enrichReadingsWithHistory` mutates them. NOAA calls take 1.5–3 s and ~330 KB each; cached hits take ~15 ms end-to-end. `predev` script clears any legacy `.next/dev/cache/fetch-cache` on startup
+- **Auto-Refresh**: Client-side refresh every `apiRefreshInterval` seconds (default 300)
 - **Bundle Size**: Optimized with Next.js and Turbopack
 - **API Calls**: Minimized with user-configurable caching
 
@@ -288,15 +288,15 @@ All planned features have been successfully implemented and the application is r
 2. **Source Map Warnings**: Next.js Turbopack shows source map parsing warnings (non-critical)
 3. **Add Location UI**: Backend complete, frontend form not implemented (can add via API)
 4. ~~No Historical Charts~~: Resolved — 24-hour pressure history is now persistently stored and displayed in trend charts
-5. **Fixed API Refresh**: API refresh interval is fixed at 5 minutes for build stability (setting stored but not dynamically applied)
+5. **API Refresh**: The dashboard auto-refresh honors the `apiRefreshInterval` setting; the server-side NOAA cache (2 min) caps how often NOAA is actually called
 
 ## How to Use
 
 1. **View Dashboard**: Open http://localhost:3000
 2. **Check Gradients**: See pressure differences for selected locations vs home location
-3. **Auto-Refresh**: Dashboard refreshes automatically every 5 minutes
+3. **Auto-Refresh**: Dashboard refreshes automatically on the configured API refresh interval (default 5 minutes)
 4. **Refresh Data**: Click refresh button to fetch latest pressure readings on-demand
-5. **View API Settings**: Go to Settings → API Refresh section shows current interval setting (fixed at 5 minutes)
+5. **View API Settings**: Go to Settings → API Refresh section sets the dashboard auto-refresh interval
 6. **Switch Theme**: Click sun/moon icon in header
 7. **Set Home Location**: Go to Settings → Click home icon next to desired location → Confirm
 8. **Select Dashboard Locations**: Go to Settings → Click eye icons to toggle up to 3 locations

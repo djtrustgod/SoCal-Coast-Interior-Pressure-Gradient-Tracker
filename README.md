@@ -20,13 +20,13 @@ A Next.js web application that tracks and displays Mean Sea Level Pressure (MSLP
 - 🏠 **Set Home Location**: Choose any location as your home base from the Settings UI
 - 👁️ **Dashboard Customization**: Select up to 3 locations to display on the dashboard
 - 🔄 **Manual Refresh**: On-demand refresh button to fetch the latest pressure data
-- 🔁 **Auto-Refresh Dashboard**: Dashboard automatically refreshes every 5 minutes in the browser
+- 🔁 **Auto-Refresh Dashboard**: Dashboard automatically refreshes in the browser on the configured API refresh interval (default 5 minutes)
 - ⚙️ **Configurable API Refresh**: Set API data refresh interval from 1 to 60 minutes
 - 🕐 **Timezone-Aware Timestamps**: All timestamps automatically converted to your local timezone
 - 💾 **Persistent Storage**: JSON-based data storage for location configurations and 24-hour pressure history
 - 📦 **24-Hour Pressure History**: Persistent accumulation of hourly MSLP readings for all 25 stations, surviving server restarts
 - 🔄 **Instant 24-Hour Seeding**: NOAA API `start` parameter requests a full 24-hour observation window on every load, so charts are fully populated even on first run
-- ⏱️ **Smart Data Updates**: Data cached with configurable revalidation (default 5 minutes), shows current hour readings
+- ⏱️ **Smart Data Updates**: NOAA responses are cached on the server for 2 minutes, so repeat loads and refreshes are near-instant; shows current hour readings
 - 🛡️ **Resilient Data Fetching**: Individual station failures don't break the entire dashboard — failed stations are reported gracefully
 
 ## Technology Stack
@@ -91,7 +91,7 @@ The main dashboard displays:
 - Color-coded interpretations (offshore flow, onshore flow, neutral)
 - Last update timestamps in your local timezone (e.g., "Dec 6, 2025, 8:00 PM PST")
 - Manual refresh button to fetch the latest data on-demand
-- Automatic browser refresh every 5 minutes to keep data current
+- Automatic browser refresh on the configured API refresh interval (default 5 minutes) to keep data current
 - Configurable API data caching (1-60 minutes)
 - Pressure values displayed in millibars (mb)
 
