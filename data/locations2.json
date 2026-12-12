@@ -181,16 +181,6 @@
       "elevation": -22
     },
     {
-      "id": "sbd",
-      "name": "San Bernardino",
-      "code": "SBD",
-      "icaoCode": "KSBD",
-      "latitude": 34.0953,
-      "longitude": -117.2352,
-      "type": "interior",
-      "elevation": 348
-    },
-    {
       "id": "yum",
       "name": "Yuma",
       "code": "YUM",
