@@ -15,7 +15,7 @@ A Next.js web application that tracks and displays Mean Sea Level Pressure (MSLP
 - 📐 **Gradient on Hover**: Chart tooltips display the computed pressure gradient (home − compare) with color coding for onshore/offshore flow
 - ⚠️ **Limited Data Warnings**: Per-station warnings when a location has fewer than 6 hourly data points (e.g., history still building)
 - 🎨 **Modern UI**: Clean, responsive design with light/dark theme support
-- 📍 **25 Verified METAR Stations**: All locations are verified airport METAR reporting stations with ICAO codes
+- 📍 **21 Verified METAR Stations**: All locations are verified airport METAR reporting stations with ICAO codes
 - ⚙️ **Location Management**: Add, edit, and delete locations (max 25)
 - 🏠 **Set Home Location**: Choose any location as your home base from the Settings UI
 - 👁️ **Dashboard Customization**: Select up to 3 locations to display on the dashboard
@@ -24,7 +24,7 @@ A Next.js web application that tracks and displays Mean Sea Level Pressure (MSLP
 - ⚙️ **Configurable API Refresh**: Set API data refresh interval from 1 to 60 minutes
 - 🕐 **Timezone-Aware Timestamps**: All timestamps automatically converted to your local timezone
 - 💾 **Persistent Storage**: JSON-based data storage for location configurations and 24-hour pressure history
-- 📦 **24-Hour Pressure History**: Persistent accumulation of hourly MSLP readings for all 25 stations, surviving server restarts
+- 📦 **24-Hour Pressure History**: Persistent accumulation of hourly MSLP readings for all configured stations, surviving server restarts
 - 🔄 **Instant 24-Hour Seeding**: NOAA API `start` parameter requests a full 24-hour observation window on every load, so charts are fully populated even on first run
 - ⏱️ **Smart Data Updates**: NOAA responses are cached on the server for 2 minutes, so repeat loads and refreshes are near-instant; shows current hour readings
 - 🛡️ **Resilient Data Fetching**: Individual station failures don't break the entire dashboard — failed stations are reported gracefully
@@ -71,7 +71,7 @@ npm run dev
 
 For one-click start/stop without a terminal, a small WinForms launcher lives under `tools/`:
 
-- **Launch directly**: double-click `tools/server-gui.bat` — opens a window with Start / Stop / Open-in-Browser buttons, Dev/Prod toggle, and a live log pane. The title bar shows the app version (e.g. `SoCal Pressure Tracker v2.2.0-beta - Server Control`).
+- **Launch directly**: double-click `tools/server-gui.bat` — opens a window with Start / Stop / Open-in-Browser buttons, Dev/Prod toggle, and a live log pane. The title bar shows the app version (e.g. `SoCal Pressure Tracker v2.1.0 - Server Control`).
 - **Pin to taskbar**: run `powershell -ExecutionPolicy Bypass -File tools/create-shortcut.ps1` to create a Desktop shortcut, then right-click the shortcut → *Show more options* → *Pin to taskbar*. The shortcut uses the app's leaf icon.
 - **Regenerate the icon** (`public/favicon.ico`): `node tools/make-icon.js` — rasterizes `tools/icon-source.svg` (Twemoji 🍃, CC-BY 4.0) at 16/32/48/64/128/256 into a multi-size `.ico`.
 
@@ -113,7 +113,7 @@ Navigate to the Settings (gear icon) to:
 - Edit existing locations (name, code, coordinates, type, elevation)
 - Delete locations (locations in use as home cannot be deleted)
 - See location details with visual badges (HOME, DASHBOARD)
-- Location counter shows current usage (e.g., "24 of 25 locations configured")
+- Location counter shows current usage (e.g., "21 of 25 locations configured")
 
 ## Project Structure
 

@@ -7,11 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.2.0-beta] - 2026-12-12
-
 ### Added
 
-- The Windows GUI launcher's title bar now shows the app version (`SoCal Pressure Tracker v2.2.0-beta - Server Control`), read from `package.json` when the launcher starts
+- The Windows GUI launcher's title bar now shows the app version (`SoCal Pressure Tracker v2.1.0 - Server Control`), read from `package.json` when the launcher starts
 
 ### Changed
 
@@ -20,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Las Vegas (LAS) now uses Harry Reid International (KLAS).** `data/locations2.json` had it mapped to North Las Vegas Airport (KVGT), whose reported sea-level pressure ran 1.3–2.2 mb higher than KLAS over a 24-hour comparison, exaggerating the offshore gradient. Coordinates and elevation were corrected too.
+- Documentation now lists the 21 stations actually configured instead of 25.
 - The dashboard's auto-refresh now uses the **API Refresh Interval** setting (`apiRefreshInterval`, clamped to 60–3600 s) instead of a hardcoded 5 minutes. Previously, changing the setting on the Locations page had no effect.
 
 ## [2.1.0] - 2026-04-25

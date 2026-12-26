@@ -33,7 +33,7 @@ All planned features have been successfully implemented and the application is r
 - Educational information about pressure gradients
 
 #### 2. Location Management (`/locations`)
-- View all 24 configured locations (up to 25 max)
+- View all 21 configured locations (up to 25 max)
 - **Set Home Location**: Home icon button with confirmation dialog
 - **Dashboard Selection**: Eye/EyeOff toggle buttons to select up to 3 locations for dashboard display
 - **API Refresh Configuration**: Select dropdown to configure preferred API refresh interval (stored in settings, default 5 minutes)
@@ -42,7 +42,7 @@ All planned features have been successfully implemented and the application is r
 - **Delete Locations**: Trash icon removes locations (prevents deletion if set as home)
 - Organized by type (coastal vs. interior)
 - Location details (coordinates, elevation, code)
-- Location counter ("24 of 25 locations configured")
+- Location counter ("21 of 25 locations configured")
 - Responsive card layout
 
 #### 3. Theme System
@@ -74,13 +74,13 @@ All planned features have been successfully implemented and the application is r
 ### Technical Implementation
 
 #### Data Layer
-- **25 Verified METAR Stations**: Santa Ana (KSNA), Santa Barbara (KSBA), Santa Maria (KSMX), Barstow (KDAG), Las Vegas (KLAS), LAX (KLAX), Burbank (KBUR), Ontario (KONT), Palm Springs (KPSP), San Diego (KSAN), Carlsbad (KCRQ), Santa Monica (KSMO), Van Nuys (KVNY), Oxnard (KOXR), Bakersfield (KBFL), San Luis Obispo (KSBP), Visalia (KVIS), Thermal (KTRM), Long Beach (KLGB), Riverside (KRIV), San Bernardino (KSBD), San Jose (KSJC), Yuma (KYUM), Salt Lake City (KSLC), Tonopah (KTPH)
+- **21 Verified METAR Stations** (`data/locations2.json`): Santa Ana (KSNA), Santa Barbara (KSBA), Santa Maria (KSMX), Barstow (KDAG), Las Vegas (KLAS), LAX (KLAX), Burbank (KBUR), Ontario (KONT), Palm Springs (KPSP), San Diego (KSAN), Carlsbad (KCRQ), Santa Monica (KSMO), Van Nuys (KVNY), Oxnard (KOXR), Bakersfield (KBFL), San Luis Obispo (KSBP), Visalia (KVIS), Thermal (KTRM), Yuma (KYUM), Salt Lake City (KSLC), Tonopah (KTPH)
 
 - **Resilient Data Fetching**: Uses `Promise.allSettled` pattern so a single station failure (e.g., KYUM returning no observations) does not break the entire batch. `fetchMSLPForLocationsSettled()` returns per-station success/error results. The `/api/pressure` endpoint returns partial data with an `errors` array for failed stations. Dashboard shows a yellow warning banner listing any failed stations.
 
 - **Location Types**: 
-  - Coastal: 10 locations
-  - Interior: 15 locations
+  - Coastal: 9 locations
+  - Interior: 12 locations
 
 - **Home Location**: Santa Ana (SNA) - fully configurable via UI
 - **Dashboard Locations**: Santa Barbara, Santa Maria, Daggett (default) - fully configurable via UI (max 3)
@@ -89,8 +89,8 @@ All planned features have been successfully implemented and the application is r
 - **Timestamp Handling**: Fetches 24-hour time series data, extracts current/most recent hour for display, timezone-aware rendering
 - **Time Series Storage**: Each `PressureReading` includes optional `timeSeries` object with arrays of time/pressure/temperature data
 - **Gradient Time Series**: `PressureGradient` objects include optional `homeTimeSeries` and `compareTimeSeries` for chart rendering
-- **24-Hour Persistent History**: `data/pressure-history.json` accumulates hourly MSLP readings for all 25 stations. On each dashboard load, fresh NOAA data is merged in, entries > 24 hours are pruned, and the file is atomically written. Time series on each `PressureReading` is enriched with the full 24-hour store before chart rendering. A module-level mutex prevents concurrent write races.
-- **24-Hour API Window**: Every NOAA METAR fetch includes a `start` parameter set to 24 hours ago, with `limit=500` (API max). This guarantees full 24-hour history on first load, even for high-frequency reporters like KVGT (5-minute intervals). The merge logic de-duplicates by hour, so there is no penalty for overlapping data.
+- **24-Hour Persistent History**: `data/pressure-history.json` accumulates hourly MSLP readings for all configured stations. Entries are keyed by location `id`, not ICAO code, so when a location's `icaoCode` changes, delete its entry from this file or old-station readings can linger for up to 24 hours. On each dashboard load, fresh NOAA data is merged in, entries > 24 hours are pruned, and the file is atomically written. Time series on each `PressureReading` is enriched with the full 24-hour store before chart rendering. A module-level mutex prevents concurrent write races.
+- **24-Hour API Window**: Every NOAA METAR fetch includes a `start` parameter set to 24 hours ago, with `limit=500` (API max). This guarantees full 24-hour history on first load, even for high-frequency reporters like KLAS (5-minute intervals). The merge logic de-duplicates by hour, so there is no penalty for overlapping data.
 - **Background Station Seeding**: After rendering the dashboard with home + compare locations, `seedLocationsInBackground()` (`lib/data/background-seed.ts`) fires off a fetch for all remaining stations and merges the results into the history store, so history is already built when users change dashboard selections. It runs at most once per 15 minutes (`BACKGROUND_SEED_INTERVAL_MS`) and never overlaps a run in progress. Before this throttle, every page load triggered ~21 NOAA requests (~7 MB).
 - **Runtime Data Loading**: Locations read from file system at runtime using `fs.readFile()` instead of static imports, ensuring changes are immediately reflected without rebuild
 
@@ -270,7 +270,7 @@ All planned features have been successfully implemented and the application is r
 - [x] Gradient calculations display correctly
 - [x] Theme toggle works
 - [x] Location management page loads
-- [x] All 25 locations display
+- [x] All 21 locations display
 - [x] Responsive design on mobile
 - [x] Dark mode styling correct
 
