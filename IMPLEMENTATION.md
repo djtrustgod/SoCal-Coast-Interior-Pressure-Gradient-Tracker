@@ -13,7 +13,7 @@ All planned features have been successfully implemented and the application is r
 - ✅ **JSON-based storage** - Simple, persistent location configuration
 - ✅ **NOAA METAR API integration** - Real airport observation data with ICAO codes, pressure validation (950-1050 mb), true MSLP (seaLevelPressure) preferred over altimeter setting
 - ✅ **Configurable Data Refresh** - User-configurable API refresh interval (1-60 minutes)
-- ✅ **Auto-Refresh Dashboard** - Browser automatically refreshes every 5 minutes
+- ✅ **Auto-Refresh Dashboard** - Browser automatically refreshes on the configured `apiRefreshInterval` (default 5 minutes)
 
 ### Key Features Implemented
 
@@ -23,7 +23,7 @@ All planned features have been successfully implemented and the application is r
 - **24-Hour Pressure Trend Charts**: Interactive line graphs showing hourly pressure data for past 24 hours
 - **Dual-Line Charts**: Option to overlay home location pressure on comparison charts for visual gradient analysis
 - **Theme-Aware Charts**: Automatically adapts colors and styling to light/dark mode
-- **Auto-Refresh**: Dashboard automatically refreshes every 5 minutes using `setInterval` and `router.refresh()`
+- **Auto-Refresh**: Dashboard refreshes on the `apiRefreshInterval` setting (passed from `app/page.tsx` as `refreshIntervalSeconds`, clamped 60–3600 s) using `setInterval` and `router.refresh()`
 - **Manual Refresh Button**: On-demand data refresh with spinning animation
 - **Timezone-Aware Timestamps**: All dates/times automatically converted to user's local timezone
 - **24-Hour Time Series Data**: API returns full hourly array (24 data points) from Open-Meteo
@@ -33,7 +33,7 @@ All planned features have been successfully implemented and the application is r
 - Educational information about pressure gradients
 
 #### 2. Location Management (`/locations`)
-- View all 24 configured locations (up to 25 max)
+- View all 21 configured locations (up to 25 max)
 - **Set Home Location**: Home icon button with confirmation dialog
 - **Dashboard Selection**: Eye/EyeOff toggle buttons to select up to 3 locations for dashboard display
 - **API Refresh Configuration**: Select dropdown to configure preferred API refresh interval (stored in settings, default 5 minutes)
@@ -42,7 +42,7 @@ All planned features have been successfully implemented and the application is r
 - **Delete Locations**: Trash icon removes locations (prevents deletion if set as home)
 - Organized by type (coastal vs. interior)
 - Location details (coordinates, elevation, code)
-- Location counter ("24 of 25 locations configured")
+- Location counter ("21 of 25 locations configured")
 - Responsive card layout
 
 #### 3. Theme System
@@ -74,24 +74,24 @@ All planned features have been successfully implemented and the application is r
 ### Technical Implementation
 
 #### Data Layer
-- **25 Verified METAR Stations**: Santa Ana (KSNA), Santa Barbara (KSBA), Santa Maria (KSMX), Barstow (KDAG), Las Vegas (KLAS), LAX (KLAX), Burbank (KBUR), Ontario (KONT), Palm Springs (KPSP), San Diego (KSAN), Carlsbad (KCRQ), Santa Monica (KSMO), Van Nuys (KVNY), Oxnard (KOXR), Bakersfield (KBFL), San Luis Obispo (KSBP), Visalia (KVIS), Thermal (KTRM), Long Beach (KLGB), Riverside (KRIV), San Bernardino (KSBD), San Jose (KSJC), Yuma (KYUM), Salt Lake City (KSLC), Tonopah (KTPH)
+- **21 Verified METAR Stations** (`data/locations2.json`): Santa Ana (KSNA), Santa Barbara (KSBA), Santa Maria (KSMX), Barstow (KDAG), Las Vegas (KLAS), LAX (KLAX), Burbank (KBUR), Ontario (KONT), Palm Springs (KPSP), San Diego (KSAN), Carlsbad (KCRQ), Santa Monica (KSMO), Van Nuys (KVNY), Oxnard (KOXR), Bakersfield (KBFL), San Luis Obispo (KSBP), Visalia (KVIS), Thermal (KTRM), Yuma (KYUM), Salt Lake City (KSLC), Tonopah (KTPH)
 
 - **Resilient Data Fetching**: Uses `Promise.allSettled` pattern so a single station failure (e.g., KYUM returning no observations) does not break the entire batch. `fetchMSLPForLocationsSettled()` returns per-station success/error results. The `/api/pressure` endpoint returns partial data with an `errors` array for failed stations. Dashboard shows a yellow warning banner listing any failed stations.
 
 - **Location Types**: 
-  - Coastal: 10 locations
-  - Interior: 15 locations
+  - Coastal: 9 locations
+  - Interior: 12 locations
 
 - **Home Location**: Santa Ana (SNA) - fully configurable via UI
 - **Dashboard Locations**: Santa Barbara, Santa Maria, Daggett (default) - fully configurable via UI (max 3)
 - **API Refresh Interval**: 300 seconds (5 minutes) - configurable from 60 to 3600 seconds
-- **Auto-Refresh**: Dashboard refreshes every 5 minutes (300000ms) automatically
+- **Auto-Refresh**: Dashboard refreshes every `apiRefreshInterval` seconds (default 300) automatically
 - **Timestamp Handling**: Fetches 24-hour time series data, extracts current/most recent hour for display, timezone-aware rendering
 - **Time Series Storage**: Each `PressureReading` includes optional `timeSeries` object with arrays of time/pressure/temperature data
 - **Gradient Time Series**: `PressureGradient` objects include optional `homeTimeSeries` and `compareTimeSeries` for chart rendering
-- **24-Hour Persistent History**: `data/pressure-history.json` accumulates hourly MSLP readings for all 25 stations. On each dashboard load, fresh NOAA data is merged in, entries > 24 hours are pruned, and the file is atomically written. Time series on each `PressureReading` is enriched with the full 24-hour store before chart rendering. A module-level mutex prevents concurrent write races.
-- **24-Hour API Window**: Every NOAA METAR fetch includes a `start` parameter set to 24 hours ago, with `limit=500` (API max). This guarantees full 24-hour history on first load, even for high-frequency reporters like KVGT (5-minute intervals). The merge logic de-duplicates by hour, so there is no penalty for overlapping data.
-- **Background Station Seeding**: After rendering the dashboard with home + compare locations, a fire-and-forget fetch retrieves data for all remaining stations and merges it into the history store, ensuring history is pre-built when users change dashboard selections.
+- **24-Hour Persistent History**: `data/pressure-history.json` accumulates hourly MSLP readings for all configured stations. Entries are keyed by location `id`, not ICAO code, so when a location's `icaoCode` changes, delete its entry from this file or old-station readings can linger for up to 24 hours. On each dashboard load, fresh NOAA data is merged in, entries > 24 hours are pruned, and the file is atomically written. Time series on each `PressureReading` is enriched with the full 24-hour store before chart rendering. A module-level mutex prevents concurrent write races.
+- **24-Hour API Window**: Every NOAA METAR fetch includes a `start` parameter set to 24 hours ago, with `limit=500` (API max). This guarantees full 24-hour history on first load, even for high-frequency reporters like KLAS (5-minute intervals). The merge logic de-duplicates by hour, so there is no penalty for overlapping data.
+- **Background Station Seeding**: After rendering the dashboard with home + compare locations, `seedLocationsInBackground()` (`lib/data/background-seed.ts`) fires off a fetch for all remaining stations and merges the results into the history store, so history is already built when users change dashboard selections. It runs at most once per 15 minutes (`BACKGROUND_SEED_INTERVAL_MS`) and never overlaps a run in progress. Before this throttle, every page load triggered ~21 NOAA requests (~7 MB).
 - **Runtime Data Loading**: Locations read from file system at runtime using `fs.readFile()` instead of static imports, ensuring changes are immediately reflected without rebuild
 
 #### Calculations
@@ -140,7 +140,7 @@ All planned features have been successfully implemented and the application is r
 │   │   ├── input.tsx            # Input component
 │   │   ├── label.tsx            # Label component
 │   │   └── select.tsx           # Select component
-│   ├── dashboard-content.tsx    # Client component with auto-refresh (5 min interval)
+│   ├── dashboard-content.tsx    # Client component with auto-refresh (apiRefreshInterval)
 │   ├── gradient-card.tsx        # Pressure gradient with timestamps and trend chart
 │   ├── pressure-trend-chart.tsx # 24-hour pressure trend line chart with theme support
 │   ├── edit-location-dialog.tsx # Location edit modal
@@ -229,7 +229,7 @@ All planned features have been successfully implemented and the application is r
 5. **Per-series limited data warnings** — individual stations with fewer than 6 data points show a warning instead of a misleading sparse chart
 6. **Dual-line charts** showing both home and comparison location trends for visual gradient analysis
 5. **Theme-aware charts** automatically adapt to light/dark mode with appropriate colors
-6. **Auto-refresh dashboard every 5 minutes** using useEffect and setInterval
+6. **Auto-refresh dashboard on the configured `apiRefreshInterval`** using useEffect and setInterval
 7. **Manual refresh button with spinning animation**
 8. **Configurable API refresh interval** (1, 5, 10, 15, 30, 60 minutes) in Settings UI
 9. **Dynamic revalidation** based on user-configured apiRefreshInterval setting
@@ -270,15 +270,15 @@ All planned features have been successfully implemented and the application is r
 - [x] Gradient calculations display correctly
 - [x] Theme toggle works
 - [x] Location management page loads
-- [x] All 25 locations display
+- [x] All 21 locations display
 - [x] Responsive design on mobile
 - [x] Dark mode styling correct
 
 ## Performance Metrics
 
 - **Initial Load**: Fast (server-side rendering)
-- **Data Cache**: All API fetch calls use `cache: 'no-store'` (live weather data, always fresh). `predev` script clears any legacy `.next/dev/cache/fetch-cache` on startup
-- **Auto-Refresh**: Client-side refresh every 5 minutes (300000ms)
+- **Data Cache**: NOAA fetches use `cache: 'no-store'` (Next.js fetch cache bypassed); instead `lib/api/metar.ts` keeps a module-level in-memory cache of parsed readings, keyed by location + ICAO + window mode, with a 2-minute TTL (`METAR_CACHE_TTL_MS`). It stores the in-flight promise so concurrent callers share one NOAA request, drops rejected entries so failures are retried, evicts expired entries on each call, and returns `structuredClone`d readings because `enrichReadingsWithHistory` mutates them. NOAA calls take 1.5–3 s and ~330 KB each; cached hits take ~15 ms end-to-end. `predev` script clears any legacy `.next/dev/cache/fetch-cache` on startup
+- **Auto-Refresh**: Client-side refresh every `apiRefreshInterval` seconds (default 300)
 - **Bundle Size**: Optimized with Next.js and Turbopack
 - **API Calls**: Minimized with user-configurable caching
 
@@ -288,15 +288,15 @@ All planned features have been successfully implemented and the application is r
 2. **Source Map Warnings**: Next.js Turbopack shows source map parsing warnings (non-critical)
 3. **Add Location UI**: Backend complete, frontend form not implemented (can add via API)
 4. ~~No Historical Charts~~: Resolved — 24-hour pressure history is now persistently stored and displayed in trend charts
-5. **Fixed API Refresh**: API refresh interval is fixed at 5 minutes for build stability (setting stored but not dynamically applied)
+5. **API Refresh**: The dashboard auto-refresh honors the `apiRefreshInterval` setting; the server-side NOAA cache (2 min) caps how often NOAA is actually called
 
 ## How to Use
 
 1. **View Dashboard**: Open http://localhost:3000
 2. **Check Gradients**: See pressure differences for selected locations vs home location
-3. **Auto-Refresh**: Dashboard refreshes automatically every 5 minutes
+3. **Auto-Refresh**: Dashboard refreshes automatically on the configured API refresh interval (default 5 minutes)
 4. **Refresh Data**: Click refresh button to fetch latest pressure readings on-demand
-5. **View API Settings**: Go to Settings → API Refresh section shows current interval setting (fixed at 5 minutes)
+5. **View API Settings**: Go to Settings → API Refresh section sets the dashboard auto-refresh interval
 6. **Switch Theme**: Click sun/moon icon in header
 7. **Set Home Location**: Go to Settings → Click home icon next to desired location → Confirm
 8. **Select Dashboard Locations**: Go to Settings → Click eye icons to toggle up to 3 locations
@@ -342,7 +342,7 @@ The application is ready for:
 
 The `tools/` directory holds Windows-specific, out-of-build helpers that are not part of the Next.js runtime:
 
-- `server-gui.ps1` / `server-gui.bat` — WinForms launcher that starts/stops `npm run dev` or `npm run start` and streams server output to a GUI log pane. The child is spawned as `cmd /c npm run ... > %TEMP%\socal-pressure-server.log 2>&1`, so the server writes to a real file instead of a PowerShell-owned pipe. The GUI tails that file on a 300ms `System.Windows.Forms.Timer` — decoupling display from lifetime, so the server keeps running even if the GUI window is closed or crashes. Unhandled exceptions are caught via `Application.ThreadException`, `AppDomain.UnhandledException`, and a top-level `try`/`catch` around `ShowDialog()`, all routed to `%TEMP%\socal-pressure-gui-crash.log`. Stop uses `taskkill /PID <pid> /T /F` to tree-kill npm + its child `node` process. Adoption: at startup (and as a race-guard inside the Start handler), the launcher uses `Get-NetTCPConnection -LocalPort 3000 -State Listen` to find an existing listener and `Invoke-WebRequest -Method Head` to confirm responsiveness; if both succeed, the listener's PID is stored in `$script:AdoptedPid` and the state machine jumps to `Running`, enabling Stop. Adopted PIDs lack the GUI-spawned process's `Exited` event handler, so `Stop-ServerProcess` finalizes state inline after `taskkill`. The `FormClosing` prompt only fires for GUI-spawned processes (`$script:Proc`), so adopted servers are left running on close.
+- `server-gui.ps1` / `server-gui.bat` — WinForms launcher that starts/stops `npm run dev` or `npm run start` and streams server output to a GUI log pane. The child is spawned as `cmd /c npm run ... > %TEMP%\socal-pressure-server.log 2>&1`, so the server writes to a real file instead of a PowerShell-owned pipe. The GUI tails that file on a 300ms `System.Windows.Forms.Timer` — decoupling display from lifetime, so the server keeps running even if the GUI window is closed or crashes. Unhandled exceptions are caught via `Application.ThreadException`, `AppDomain.UnhandledException`, and a top-level `try`/`catch` around `ShowDialog()`, all routed to `%TEMP%\socal-pressure-gui-crash.log`. Stop uses `taskkill /PID <pid> /T /F` to tree-kill npm + its child `node` process. Adoption: at startup (and as a race-guard inside the Start handler), the launcher uses `Get-NetTCPConnection -LocalPort 3000 -State Listen` to find an existing listener and `Invoke-WebRequest -Method Head` to confirm responsiveness; if both succeed, the listener's PID is stored in `$script:AdoptedPid` and the state machine jumps to `Running`, enabling Stop. Adopted PIDs lack the GUI-spawned process's `Exited` event handler, so `Stop-ServerProcess` finalizes state inline after `taskkill`. The `FormClosing` prompt only fires for GUI-spawned processes (`$script:Proc`), so adopted servers are left running on close. The window title includes the app version, read once at startup from `package.json` via `ConvertFrom-Json` (so it never drifts from the release version); if the file can't be read, the title falls back to the unversioned text.
 - `create-shortcut.ps1` — generates a Desktop `.lnk` that targets `powershell.exe` with `-STA -File server-gui.ps1`. Windows 11 only pins `.exe`-targeted shortcuts, so targeting `powershell.exe` (rather than the `.bat`) is what makes it pinnable. Sets `IconLocation` to `public/favicon.ico`.
 - `make-icon.js` — rasterizes `tools/icon-source.svg` at six sizes using `sharp` (transitive dep of Next.js) and hand-assembles a multi-size ICO (6-byte ICONDIR + 16-byte ICONDIRENTRY per size + concatenated PNG blobs, since ICO supports PNG entries since Vista). `icon-source.svg` is Twemoji's path-based color SVG of 🍃 (CC-BY 4.0) — the project's emoji-based `public/favicon.svg` depends on system emoji fonts to render in color, which librsvg and WPF's text stack don't support, so a path-based source is needed for server-side rasterization.
 

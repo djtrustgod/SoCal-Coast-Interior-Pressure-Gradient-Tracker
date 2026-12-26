@@ -12,6 +12,12 @@ $MaxLogLines = 2000
 $ServerLogPath = Join-Path $env:TEMP 'socal-pressure-server.log'
 $CrashLogPath  = Join-Path $env:TEMP 'socal-pressure-gui-crash.log'
 
+# App version from package.json (single source of truth), shown in the title bar
+$AppVersion = $null
+try {
+    $AppVersion = (Get-Content -Raw -Path (Join-Path $RepoRoot 'package.json') | ConvertFrom-Json).version
+} catch { }
+
 # ---------- shared state ----------
 $script:Proc = $null
 $script:State = 'Stopped'  # Stopped | Starting | Running | Stopping | Error
@@ -36,7 +42,11 @@ function Write-Crash([string]$source, $err) {
 
 # ---------- form ----------
 $form = New-Object System.Windows.Forms.Form
-$form.Text = 'SoCal Pressure Tracker - Server Control'
+$form.Text = if ($AppVersion) {
+    "SoCal Pressure Tracker v$AppVersion - Server Control"
+} else {
+    'SoCal Pressure Tracker - Server Control'
+}
 $form.Size = New-Object System.Drawing.Size(640, 480)
 $form.MinimumSize = New-Object System.Drawing.Size(520, 360)
 $form.StartPosition = 'CenterScreen'

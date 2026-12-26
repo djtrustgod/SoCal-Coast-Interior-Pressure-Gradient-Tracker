@@ -5,6 +5,7 @@ import { Footer } from "@/components/footer";
 import { LocationSelector } from "@/components/location-selector";
 import { DashboardContent } from "@/components/dashboard-content";
 import { ErrorRetry } from "@/components/error-retry";
+import { seedLocationsInBackground } from "@/lib/data/background-seed";
 import { readLocationsFile } from "@/lib/data/locations";
 import {
   persistReadings,
@@ -61,23 +62,16 @@ export default async function Home({
   enrichReadingsWithHistory(successfulReadings, history);
 
   // Fire-and-forget: fetch remaining locations to build their history too.
-  // This does NOT block the page render.
+  // Throttled (at most once per 15 min) and does NOT block the page render.
   const fetchedIds = new Set(allLocations.map((l) => l.id));
   const remainingLocations = locations.filter((l) => !fetchedIds.has(l.id));
-  if (remainingLocations.length > 0) {
-    fetchMSLPForLocationsSettled(remainingLocations, { start })
-      .then((bgResults) => {
-        const bgReadings = bgResults
-          .filter((r): r is typeof r & { data: PressureReading } => r.status === "success" && !!r.data)
-          .map((r) => r.data);
-        if (bgReadings.length > 0) {
-          return persistReadings(bgReadings);
-        }
-      })
-      .catch((err) => {
-        console.warn("[Background fetch] Error seeding remaining locations:", err);
-      });
-  }
+  seedLocationsInBackground(remainingLocations, start);
+
+  // Auto-refresh interval from settings, clamped to the allowed 60–3600 s range
+  const refreshIntervalSeconds = Math.min(
+    3600,
+    Math.max(60, locationsData.apiRefreshInterval || 300)
+  );
 
   const homePressure = readingsByLocation.get(homeLocation.id);
 
@@ -109,6 +103,7 @@ export default async function Home({
             homePressure={homePressure}
             gradients={gradients}
             failedStations={failedStations}
+            refreshIntervalSeconds={refreshIntervalSeconds}
           />
         ) : (
           <ErrorRetry locationName={homeLocation.name} />
